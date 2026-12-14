@@ -19,14 +19,20 @@ if(isset($_POST['simpan'])){
 
     if(isset($_FILES['upload_file']) && $_FILES['upload_file']['error'] == 0){
 
-        $nama_file = time() . "_" . $_FILES['upload_file']['name'];
+        $ext   = strtolower(pathinfo($_FILES['upload_file']['name'], PATHINFO_EXTENSION));
+        $boleh = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
 
-        move_uploaded_file(
-            $_FILES['upload_file']['tmp_name'],
-            "uploads/" . $nama_file
-        );
+        if(in_array($ext, $boleh) && $_FILES['upload_file']['size'] <= 5 * 1024 * 1024){
 
-        $upload_file = $nama_file;
+            $nama_file = time() . "_" . bin2hex(random_bytes(4)) . "." . $ext;
+
+            move_uploaded_file(
+                $_FILES['upload_file']['tmp_name'],
+                "uploads/" . $nama_file
+            );
+
+            $upload_file = $nama_file;
+        }
     }
 
     $query = mysqli_query($conn,"
@@ -241,7 +247,7 @@ if(isset($_POST['simpan'])){
 
 </div>
 
-https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.jsscript>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 </body>
 </html>
