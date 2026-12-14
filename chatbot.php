@@ -12,16 +12,86 @@ function balas($teks, $kode = 200) {
     exit;
 }
 
-if (!isset($_SESSION['id_user'])) {
-    balas('Silakan login dulu.', 401);
-}
-
 $in    = json_decode(file_get_contents('php://input'), true);
 $pesan = trim($in['pesan'] ?? '');
 if ($pesan === '' || mb_strlen($pesan) > 200) {
     balas('Pertanyaan kosong atau terlalu panjang.', 400);
 }
 $p = mb_strtolower($pesan);
+
+// ---------------------------------------------------------------
+// ACARA MAHASISWA (info publik, bisa ditanya tamu maupun yang sudah login)
+// "ada event apa?", "acara yang akan datang", "agenda kegiatan"
+// ---------------------------------------------------------------
+if (preg_match('/event|acara|kegiatan|seminar|lomba|workshop|agenda|kalender/u', $p)) {
+    $hariIni = date('Y-m-d');
+    $st = mysqli_prepare($conn,
+        "SELECT nama_acara, tanggal_acara, waktu, lokasi, deskripsi
+         FROM acara WHERE tanggal_acara >= ? ORDER BY tanggal_acara ASC LIMIT 5");
+    mysqli_stmt_bind_param($st, 's', $hariIni);
+    mysqli_stmt_execute($st);
+    $acara = mysqli_fetch_all(mysqli_stmt_get_result($st), MYSQLI_ASSOC);
+
+    if (!$acara) {
+        balas('Belum ada acara mahasiswa yang akan datang.');
+    }
+    $t = "Acara mahasiswa yang akan datang:\n";
+    foreach ($acara as $a) {
+        $t .= "\n- " . $a['nama_acara'] . "\n  " . date('d-m-Y', strtotime($a['tanggal_acara']));
+        if ($a['waktu'] !== null && $a['waktu'] !== '')   $t .= ", " . $a['waktu'];
+        if ($a['lokasi'] !== null && $a['lokasi'] !== '') $t .= " - " . $a['lokasi'];
+        if ($a['deskripsi'] !== null && $a['deskripsi'] !== '') $t .= "\n  " . $a['deskripsi'];
+    }
+    balas($t);
+}
+
+// ---------------------------------------------------------------
+// MODE TAMU (belum login, mis. di halaman login):
+// hanya info umum dan angka agregat, tanpa data pengaduan pribadi.
+// ---------------------------------------------------------------
+if (!isset($_SESSION['id_user'])) {
+
+    $_SESSION['cb_tamu'] = ($_SESSION['cb_tamu'] ?? 0) + 1;
+    if ($_SESSION['cb_tamu'] > 50) {
+        balas('Batas pertanyaan tercapai. Silakan login atau coba lagi nanti.', 429);
+    }
+
+    if (preg_match('/jumlah|total|berapa/u', $p)) {
+        $r = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS n FROM pengaduan"));
+        balas("Total pengaduan yang tercatat di sistem: " . $r['n']);
+    }
+
+    if (preg_match('/status|rekap|ringkasan/u', $p)) {
+        $q = mysqli_query($conn, "SELECT status, COUNT(*) AS n FROM pengaduan GROUP BY status");
+        $t = "Rekap status pengaduan:\n";
+        while ($s = mysqli_fetch_assoc($q)) {
+            $t .= "- {$s['status']}: {$s['n']}\n";
+        }
+        balas(trim($t));
+    }
+
+    if (preg_match('/cara|bagaimana|gimana|ajukan|membuat|buat/u', $p)) {
+        balas("Cara membuat pengaduan:\n"
+            . "1. Login sebagai mahasiswa.\n"
+            . "2. Di halaman Pengajuan Laporan, klik + Buat Pengaduan.\n"
+            . "3. Isi nama pengaduan, kategori, penjelasan, dan (opsional) unggah bukti.\n"
+            . "4. Klik Simpan Pengaduan. Status awal: Menunggu.");
+    }
+
+    if (preg_match('/login|masuk|akun|password|daftar|lupa/u', $p)) {
+        balas("Untuk masuk, gunakan akun yang terdaftar di sistem. "
+            . "Jika belum punya akun atau lupa password, hubungi admin.");
+    }
+
+    balas("Halo! Saya asisten pengaduan fasilitas kampus.\n\n"
+        . "Sebelum login, kamu bisa tanya:\n"
+        . "- jumlah pengaduan\n"
+        . "- rekap status\n"
+        . "- cara membuat pengaduan\n"
+        . "- cara login\n"
+        . "- acara yang akan datang\n\n"
+        . "Login dulu untuk melihat detail dan status pengaduanmu.");
+}
 
 $admin = (($_SESSION['role'] ?? '') === 'admin');
 $uid   = (int)$_SESSION['id_user'];
@@ -165,6 +235,7 @@ $menu = "Kamu bisa tanya, misalnya:\n"
       . "- cari proyektor\n"
       . "- pengaduan terbaru\n"
       . "- detail pengaduan nomor 3\n"
-      . "- cara membuat pengaduan";
+      . "- cara membuat pengaduan\n"
+      . "- acara yang akan datang";
 $sapa = preg_match('/\b(halo|hai|hi|bantuan|help|menu)\b/u', $p);
 balas(($sapa ? "Halo! Saya asisten pengaduan." : "Maaf, saya belum paham pertanyaanmu.") . "\n\n" . $menu);
