@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 14, 2026 at 07:50 AM
+-- Generation Time: Dec 18, 2026 at 10:01 PM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -42,7 +42,7 @@ CREATE TABLE `acara` (
 --
 
 INSERT INTO `acara` (`id_acara`, `nama_acara`, `tanggal_acara`, `waktu`, `lokasi`, `deskripsi`, `dibuat`) VALUES
-(1, 'Seminar Nasional Teknologi', '2026-12-21', '09.00 WIB', 'Aula Kampus', 'Seminar terbuka untuk seluruh mahasiswa', '2026-12-14 06:42:01'),
+(1, 'Seminar Nasional Teknologi', '2026-12-21', '09.00 WIB', 'Aula Kampus nusman', 'Seminar terbuka untuk seluruh mahasiswa', '2026-12-14 06:42:01'),
 (2, 'Lomba Karya Tulis Ilmiah', '2026-12-28', '08.00 WIB', 'Gedung A', 'Pendaftaran dibuka di BEM', '2026-12-14 06:42:01');
 
 -- --------------------------------------------------------
@@ -61,11 +61,11 @@ CREATE TABLE `kelas` (
 --
 
 INSERT INTO `kelas` (`id_kelas`, `nama_kelas`) VALUES
-(1, 'TI-1A'),
-(2, 'TI-2B'),
-(3, 'SI-3A'),
-(4, 'MI-4B'),
-(5, 'TK-5A');
+(1, '12.7C.12'),
+(2, '12.7C.13'),
+(3, '12.7C.14'),
+(4, '12.7C.15'),
+(5, '12.7C.16');
 
 -- --------------------------------------------------------
 
@@ -90,8 +90,22 @@ CREATE TABLE `pengaduan` (
 -- Dumping data for table `pengaduan`
 --
 
-INSERT INTO `pengaduan` (`id_pengaduan`, `id_user`, `nama_pengaduan`, `penjelasan`, `kategori`, `status`, `upload_file`, `tanggal_pengaduan`) VALUES
-(8, 122333, 'ac rusak', 'ac kurang dingin di ruangan 12.7c.12', 'AC', 'Diproses', '1795523299_ac.jpg', '2026-11-24 19:28:19');
+INSERT INTO `pengaduan` (`id_pengaduan`, `id_user`, `id_kelas`, `nama_pengaduan`, `penjelasan`, `kategori`, `status`, `alasan_penolakan`, `upload_file`, `tanggal_pengaduan`) VALUES
+(8, 122333, NULL, 'ac rusak', 'ac kurang dingin di ruangan 12.7c.12', 'AC', 'Selesai', NULL, '1795523299_ac.jpg', '2026-11-24 19:28:19'),
+(9, 122333, NULL, 'pintu kelas rusak', 'pintu di ruang kelas 12.7B.12 rusak, bolong dan tidak bisa di tutup', 'Ruang Kelas', 'Ditolak', 'ini garusak', '1797340814_84b73ba8.jpg', '2026-12-15 20:20:14'),
+(10, 122333, NULL, 'monitor rusak', 'monitor dilaboraturium lt 2, sebelah kelas 12.7c.12', 'Laboratorium', 'Menunggu', NULL, '1797343140_fe01a753.jpg', '2026-12-15 20:59:00');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `ruang_kelas`
+--
+
+CREATE TABLE `ruang_kelas` (
+  `kd1_kls` int(12) NOT NULL,
+  `nama_kelas` varchar(100) NOT NULL,
+  `tgl` date NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -142,6 +156,12 @@ ALTER TABLE `pengaduan`
   ADD KEY `id_kelas` (`id_kelas`);
 
 --
+-- Indexes for table `ruang_kelas`
+--
+ALTER TABLE `ruang_kelas`
+  ADD PRIMARY KEY (`kd1_kls`);
+
+--
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
@@ -168,7 +188,13 @@ ALTER TABLE `kelas`
 -- AUTO_INCREMENT for table `pengaduan`
 --
 ALTER TABLE `pengaduan`
-  MODIFY `id_pengaduan` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id_pengaduan` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+
+--
+-- AUTO_INCREMENT for table `ruang_kelas`
+--
+ALTER TABLE `ruang_kelas`
+  MODIFY `kd1_kls` int(12) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `users`
