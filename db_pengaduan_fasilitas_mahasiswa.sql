@@ -48,16 +48,40 @@ INSERT INTO `acara` (`id_acara`, `nama_acara`, `tanggal_acara`, `waktu`, `lokasi
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `kelas`
+--
+
+CREATE TABLE `kelas` (
+  `id_kelas` int(11) NOT NULL,
+  `nama_kelas` varchar(50) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `kelas`
+--
+
+INSERT INTO `kelas` (`id_kelas`, `nama_kelas`) VALUES
+(1, 'TI-1A'),
+(2, 'TI-2B'),
+(3, 'SI-3A'),
+(4, 'MI-4B'),
+(5, 'TK-5A');
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `pengaduan`
 --
 
 CREATE TABLE `pengaduan` (
   `id_pengaduan` int(11) NOT NULL,
   `id_user` int(11) NOT NULL,
+  `id_kelas` int(11) DEFAULT NULL,
   `nama_pengaduan` varchar(150) NOT NULL,
   `penjelasan` text NOT NULL,
   `kategori` enum('Ruang Kelas','Laboratorium','WiFi','Toilet','Listrik','AC','Kursi dan Meja','Parkiran','Lainnya') NOT NULL,
   `status` enum('Menunggu','Diproses','Selesai','Ditolak') DEFAULT 'Menunggu',
+  `alasan_penolakan` text DEFAULT NULL,
   `upload_file` varchar(255) DEFAULT NULL,
   `tanggal_pengaduan` datetime DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -104,11 +128,18 @@ ALTER TABLE `acara`
   ADD PRIMARY KEY (`id_acara`);
 
 --
+-- Indexes for table `kelas`
+--
+ALTER TABLE `kelas`
+  ADD PRIMARY KEY (`id_kelas`);
+
+--
 -- Indexes for table `pengaduan`
 --
 ALTER TABLE `pengaduan`
   ADD PRIMARY KEY (`id_pengaduan`),
-  ADD KEY `id_user` (`id_user`);
+  ADD KEY `id_user` (`id_user`),
+  ADD KEY `id_kelas` (`id_kelas`);
 
 --
 -- Indexes for table `users`
@@ -126,6 +157,12 @@ ALTER TABLE `users`
 --
 ALTER TABLE `acara`
   MODIFY `id_acara` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
+-- AUTO_INCREMENT for table `kelas`
+--
+ALTER TABLE `kelas`
+  MODIFY `id_kelas` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT for table `pengaduan`
@@ -147,7 +184,8 @@ ALTER TABLE `users`
 -- Constraints for table `pengaduan`
 --
 ALTER TABLE `pengaduan`
-  ADD CONSTRAINT `pengaduan_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE;
+  ADD CONSTRAINT `pengaduan_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE,
+  ADD CONSTRAINT `pengaduan_ibfk_2` FOREIGN KEY (`id_kelas`) REFERENCES `kelas` (`id_kelas`) ON DELETE SET NULL;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

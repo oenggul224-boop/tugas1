@@ -1,28 +1,17 @@
 <?php
-
 ?>
-<div style="position:fixed;bottom:20px;right:20px;width:320px;max-width:calc(100vw - 40px);z-index:1050">
+<div class="cb">
 
-    <div id="cb-panel" class="card shadow mb-2" style="display:none">
-
-        <div class="card-header bg-primary text-white py-2">
-            Asisten Pengaduan
+    <div id="cb-panel" class="panel cb-panel" role="dialog" aria-label="Asisten Pengaduan">
+        <div class="panel-head"><h2>Asisten Pengaduan</h2></div>
+        <div id="cb-log" class="cb-log" aria-live="polite"></div>
+        <div class="cb-foot">
+            <input id="cb-input" type="text" maxlength="200" class="input" placeholder="Tulis pertanyaan..." aria-label="Pertanyaan">
+            <button id="cb-send" type="button" class="btn btn-primary">Kirim</button>
         </div>
-
-        <div id="cb-log" class="card-body" style="height:280px;overflow-y:auto;font-size:14px"></div>
-
-        <div class="card-footer d-flex gap-2">
-            <input id="cb-input" type="text" maxlength="200"
-                   class="form-control form-control-sm"
-                   placeholder="Tulis pertanyaan...">
-            <button id="cb-send" type="button" class="btn btn-sm btn-primary">Kirim</button>
-        </div>
-
     </div>
 
-    <button id="cb-toggle" type="button" class="btn btn-primary w-100">
-        Tanya Asisten
-    </button>
+    <button id="cb-toggle" type="button" class="btn btn-primary cb-toggle"><span class="dot"></span>Tanya asisten</button>
 
 </div>
 
@@ -35,8 +24,7 @@
 
     function tambah(teks, dari) {
         const d = document.createElement('div');
-        d.className = 'mb-2 p-2 rounded ' + (dari === 'saya' ? 'bg-primary text-white ms-4' : 'bg-light me-4');
-        d.style.whiteSpace = 'pre-line';
+        d.className = 'msg ' + (dari === 'saya' ? 'saya' : 'bot');
         d.textContent = teks;              // textContent mencegah XSS
         log.appendChild(d);
         log.scrollTop = log.scrollHeight;
@@ -71,8 +59,8 @@
     });
 
     document.getElementById('cb-toggle').addEventListener('click', function () {
-        const buka = panel.style.display === 'none';
-        panel.style.display = buka ? 'block' : 'none';
+        const buka = !panel.classList.contains('open');
+        panel.classList.toggle('open', buka);
         if (buka) {
             if (!log.hasChildNodes()) tambah(sapaan, 'bot');
             input.focus();

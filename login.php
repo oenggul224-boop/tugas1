@@ -2,6 +2,8 @@
 session_start();
 include 'koneksi.php';
 
+function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
 if (isset($_POST['login'])) {
 
     $username = mysqli_real_escape_string($conn, $_POST['username']);
@@ -44,78 +46,50 @@ if (isset($_POST['login'])) {
 <!DOCTYPE html>
 <html lang="id">
 <head>
-
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Login Sistem Pengaduan</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk - Pengaduan Fasilitas Kampus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@500;600&display=swap" rel="stylesheet">
+<link href="assets/kampus.css" rel="stylesheet">
 </head>
-<body class="bg-light">
-
-<div class="container">
-
-    <div class="row justify-content-center mt-5">
-
-        <div class="col-md-4">
-
-            <div class="card shadow">
-
-                <div class="card-header bg-primary text-white text-center">
-                    <h4>Login Sistem</h4>
-                </div>
-
-                <div class="card-body">
-
-                    <?php if(isset($error)){ ?>
-                        <div class="alert alert-danger">
-                            <?= $error ?>
-                        </div>
-                    <?php } ?>
-
-                    <form method="POST">
-
-                        <div class="mb-3">
-                            <label class="form-label">Username</label>
-
-                            <input
-                                type="text"
-                                name="username"
-                                class="form-control"
-                                required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Password</label>
-
-                            <input
-                                type="password"
-                                name="password"
-                                class="form-control"
-                                required>
-                        </div>
-
-                        <button
-                            type="submit"
-                            name="login"
-                            class="btn btn-primary w-100">
-                            Login
-                        </button>
-
-                    </form>
-
-                </div>
-
-            </div>
-
+<body>
+<main class="login">
+    <section class="login-hero">
+        <a class="brand" href="login.php">
+            <img src="assets/logo-nusa-mandiri.png" alt="Logo Universitas Nusa Mandiri">
+            <span><b>Universitas Nusa Mandiri</b><small>Layanan mahasiswa</small></span>
+        </a>
+        <div>
+            <h1>Fasilitas kampus yang rusak, cepat terlapor.</h1>
+            <p>Laporkan AC, WiFi, atau kursi yang bermasalah dan pantau statusnya sampai selesai.</p>
         </div>
+        <div class="orbit" aria-hidden="true"></div>
+    </section>
 
-    </div>
+    <section class="login-form">
+        <div class="panel login-card">
+            <h2>Masuk</h2>
+            <p>Gunakan akun mahasiswa atau admin.</p>
 
-</div>
+            <?php if(isset($error)){ ?>
+                <div class="alert alert-bad" role="alert"><?= h($error) ?></div>
+            <?php } ?>
 
-
+            <form method="POST">
+                <div class="field">
+                    <label for="username">Username</label>
+                    <input id="username" type="text" name="username" class="input" autocomplete="username" required autofocus>
+                </div>
+                <div class="field">
+                    <label for="password">Password</label>
+                    <input id="password" type="password" name="password" class="input" autocomplete="current-password" required>
+                </div>
+                <button type="submit" name="login" class="btn btn-primary btn-block">Masuk</button>
+            </form>
+        </div>
+    </section>
+</main>
 </body>
 </html>

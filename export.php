@@ -25,8 +25,10 @@ fputcsv($output, [
     'Nama Mahasiswa',
     'Nama Pengaduan',
     'Penjelasan',
+    'Kelas',
     'Kategori',
     'Status',
+    'Alasan Penolakan',
     'Tanggal Pengaduan',
     'File Lampiran'
 ]);
@@ -34,9 +36,11 @@ fputcsv($output, [
 // 5. Query Data Pengaduan
 $query = mysqli_query($conn, "
     SELECT p.id_pengaduan, u.nama_lengkap, p.nama_pengaduan, p.penjelasan, 
-           p.kategori, p.status, p.tanggal_pengaduan, p.upload_file
+           k.nama_kelas, p.kategori, p.status, p.alasan_penolakan,
+           p.tanggal_pengaduan, p.upload_file
     FROM pengaduan p
     JOIN users u ON p.id_user = u.id_user
+    LEFT JOIN kelas k ON p.id_kelas = k.id_kelas
     ORDER BY p.id_pengaduan DESC
 ");
 
@@ -47,8 +51,10 @@ while ($row = mysqli_fetch_assoc($query)) {
         $row['nama_lengkap'],
         $row['nama_pengaduan'],
         $row['penjelasan'],
+        $row['nama_kelas'] ?? '-',
         $row['kategori'],
         $row['status'],
+        $row['alasan_penolakan'] ?? '',
         $row['tanggal_pengaduan'],
         !empty($row['upload_file']) ? $row['upload_file'] : 'Tidak Ada'
     ]);

@@ -61,86 +61,90 @@ $rows = mysqli_fetch_all(
     MYSQLI_ASSOC
 );
 $hariIni = date('Y-m-d');
+
+$aktif = 'acara';
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kelola Acara Mahasiswa</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelola Acara - Pengaduan Fasilitas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@500;600&display=swap" rel="stylesheet">
+<link href="assets/kampus.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body>
+<?php include "nav.php"; ?>
 
-<div class="container py-4">
+<main class="wrap">
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="mb-0">Kelola Acara Mahasiswa</h4>
-        <a href="index.php" class="btn btn-outline-secondary btn-sm">Kembali ke Dashboard</a>
+    <div class="page-head">
+        <div>
+            <h1>Kelola acara</h1>
+            <p>Acara yang ditambahkan di sini bisa ditanyakan mahasiswa lewat asisten pengaduan.</p>
+        </div>
+        <div class="actions"><a href="index.php" class="btn">Kembali ke dashboard</a></div>
     </div>
 
     <?php if ($pesan !== '') { ?>
-        <div class="alert alert-info"><?= h($pesan) ?></div>
+        <div class="alert" role="status"><?= h($pesan) ?></div>
     <?php } ?>
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">Tambah Acara</div>
-        <div class="card-body">
-            <form method="POST" class="row g-3">
+    <div class="panel" style="margin-bottom:22px">
+        <div class="panel-head"><h2>Tambah acara</h2></div>
+        <div class="panel-body">
+            <form method="POST">
                 <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
                 <input type="hidden" name="aksi" value="tambah">
 
-                <div class="col-md-6">
-                    <label class="form-label">Nama Acara</label>
-                    <input type="text" name="nama_acara" class="form-control" maxlength="255" required>
+                <div class="grid2">
+                    <div class="field">
+                        <label for="nama_acara">Nama acara</label>
+                        <input id="nama_acara" type="text" name="nama_acara" class="input" maxlength="255" required>
+                    </div>
+                    <div class="grid2" style="gap:0 14px">
+                        <div class="field">
+                            <label for="tanggal_acara">Tanggal</label>
+                            <input id="tanggal_acara" type="date" name="tanggal_acara" class="input" required>
+                        </div>
+                        <div class="field">
+                            <label for="waktu">Waktu</label>
+                            <input id="waktu" type="text" name="waktu" class="input" maxlength="50" placeholder="09.00 WIB">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="lokasi">Lokasi</label>
+                        <input id="lokasi" type="text" name="lokasi" class="input" maxlength="255" placeholder="Aula Kampus">
+                    </div>
+                    <div class="field">
+                        <label for="deskripsi">Deskripsi singkat</label>
+                        <input id="deskripsi" type="text" name="deskripsi" class="input" maxlength="255">
+                    </div>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label">Tanggal</label>
-                    <input type="date" name="tanggal_acara" class="form-control" required>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Waktu</label>
-                    <input type="text" name="waktu" class="form-control" maxlength="50" placeholder="09.00 WIB">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Lokasi</label>
-                    <input type="text" name="lokasi" class="form-control" maxlength="255" placeholder="Aula Kampus">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Deskripsi singkat</label>
-                    <input type="text" name="deskripsi" class="form-control" maxlength="255">
-                </div>
-                <div class="col-12">
-                    <button type="submit" class="btn btn-primary">Simpan Acara</button>
-                </div>
+                <button type="submit" class="btn btn-primary">Simpan acara</button>
             </form>
         </div>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-header">Daftar Acara</div>
-        <div class="table-responsive">
-            <table class="table table-striped mb-0 align-middle">
+    <div class="panel">
+        <div class="panel-head"><h2>Daftar acara</h2></div>
+        <div class="table-wrap">
+            <table>
                 <thead>
-                    <tr>
-                        <th>Acara</th>
-                        <th>Tanggal</th>
-                        <th>Waktu</th>
-                        <th>Lokasi</th>
-                        <th>Status</th>
-                        <th></th>
-                    </tr>
+                <tr><th>Acara</th><th>Tanggal</th><th>Waktu</th><th>Lokasi</th><th>Status</th><th></th></tr>
                 </thead>
                 <tbody>
                 <?php if (!$rows) { ?>
-                    <tr><td colspan="6" class="text-center text-muted py-3">Belum ada acara.</td></tr>
+                    <tr><td colspan="6" class="empty">Belum ada acara.</td></tr>
                 <?php } ?>
                 <?php foreach ($rows as $r) { ?>
                     <tr>
                         <td>
-                            <?= h($r['nama_acara']) ?>
+                            <span class="judul"><?= h($r['nama_acara']) ?></span>
                             <?php if ($r['deskripsi'] !== null && $r['deskripsi'] !== '') { ?>
-                                <div class="small text-muted"><?= h($r['deskripsi']) ?></div>
+                                <span class="desc"><?= h($r['deskripsi']) ?></span>
                             <?php } ?>
                         </td>
                         <td><?= h(date('d-m-Y', strtotime($r['tanggal_acara']))) ?></td>
@@ -148,17 +152,17 @@ $hariIni = date('Y-m-d');
                         <td><?= h($r['lokasi']) ?></td>
                         <td>
                             <?php if ($r['tanggal_acara'] >= $hariIni) { ?>
-                                <span class="badge bg-success">Akan datang</span>
+                                <span class="badge b-akan">Akan datang</span>
                             <?php } else { ?>
-                                <span class="badge bg-secondary">Selesai</span>
+                                <span class="badge b-lewat">Selesai</span>
                             <?php } ?>
                         </td>
-                        <td class="text-end">
+                        <td>
                             <form method="POST" onsubmit="return confirm('Hapus acara ini?');">
                                 <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
                                 <input type="hidden" name="aksi" value="hapus">
                                 <input type="hidden" name="id_acara" value="<?= (int)$r['id_acara'] ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
                             </form>
                         </td>
                     </tr>
@@ -168,7 +172,6 @@ $hariIni = date('Y-m-d');
         </div>
     </div>
 
-</div>
-
+</main>
 </body>
 </html>

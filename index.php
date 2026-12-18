@@ -25,21 +25,55 @@ if(isset($_GET['hapus'])){
 // UPDATE DATA
 if(isset($_POST['update'])){
 
-    $id_pengaduan   = $_POST['id_pengaduan'];
+    $id_pengaduan   = intval($_POST['id_pengaduan']);
     $nama_pengaduan = $_POST['nama_pengaduan'];
     $penjelasan     = $_POST['penjelasan'];
     $kategori       = $_POST['kategori'];
     $status         = $_POST['status'];
+    $id_kelas       = intval($_POST['id_kelas'] ?? 0);
+    $id_kelas       = $id_kelas > 0 ? $id_kelas : null;
+    $alasan         = trim($_POST['alasan_penolakan'] ?? '');
 
-    mysqli_query($conn,"
+    // Jika ditolak, alasan wajib diisi
+    if($status === 'Ditolak' && $alasan === ''){
+        echo "
+        <script>
+            alert('Alasan penolakan wajib diisi jika status Ditolak');
+            window.history.back();
+        </script>";
+        exit;
+    }
+
+    // Jika bukan ditolak, kosongkan alasan
+    if($status !== 'Ditolak'){
+        $alasan = null;
+    }
+
+    $stmt = mysqli_prepare($conn, "
         UPDATE pengaduan
         SET
-        nama_pengaduan='$nama_pengaduan',
-        penjelasan='$penjelasan',
-        kategori='$kategori',
-        status='$status'
-        WHERE id_pengaduan='$id_pengaduan'
+        nama_pengaduan=?,
+        penjelasan=?,
+        kategori=?,
+        status=?,
+        id_kelas=?,
+        alasan_penolakan=?
+        WHERE id_pengaduan=?
     ");
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "ssssisi",
+        $nama_pengaduan,
+        $penjelasan,
+        $kategori,
+        $status,
+        $id_kelas,
+        $alasan,
+        $id_pengaduan
+    );
+
+    mysqli_stmt_execute($stmt);
 
     header("Location:index.php");
     exit;
@@ -47,286 +81,202 @@ if(isset($_POST['update'])){
 
 // DATA
 $data = mysqli_query($conn,"
-    SELECT p.*, u.nama_lengkap
+    SELECT p.*, u.nama_lengkap, k.nama_kelas
     FROM pengaduan p
     JOIN users u
     ON p.id_user = u.id_user
+    LEFT JOIN kelas k
+    ON p.id_kelas = k.id_kelas
     ORDER BY p.id_pengaduan DESC
 ");
-?>
 
+// DAFTAR KELAS (untuk dropdown di modal edit)
+$kelas_rows = [];
+$rk = mysqli_query($conn, "SELECT id_kelas, nama_kelas FROM kelas ORDER BY nama_kelas ASC");
+while($k = mysqli_fetch_assoc($rk)){
+    $kelas_rows[] = $k;
+}
+
+// RINGKASAN STATUS (untuk kartu statistik)
+$ringkas = ['Menunggu'=>0,'Diproses'=>0,'Selesai'=>0,'Ditolak'=>0];
+$rs = mysqli_query($conn, "SELECT status, COUNT(*) AS n FROM pengaduan GROUP BY status");
+while($r = mysqli_fetch_assoc($rs)){
+    if(isset($ringkas[$r['status']])) $ringkas[$r['status']] = (int)$r['n'];
+}
+$total = array_sum($ringkas);
+
+$aktif = 'dashboard';
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>Dashboard Admin</title>
-
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
+<title>Dashboard Admin - Pengaduan Fasilitas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@500;600&display=swap" rel="stylesheet">
+<link href="assets/kampus.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body>
+<?php include "nav.php"; ?>
+<?php
+function badge_status($s){
+    $k = strtolower($s);
+    return '<span class="badge b-'.h($k).'">'.h($s).'</span>';
+}
+?>
 
-<div class="container mt-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Dashboard Admin</h2>
-    <div>
-        <!-- Tombol Export CSV -->
-        <a href="export.php" class="btn btn-success me-2">
-            Export CSV
-        </a>
-        <a href="logout.php" class="btn btn-danger">
-            Logout
-        </a>
-    </div>
-</div>
+<main class="wrap">
 
-    <div class="card shadow">
-
-        <div class="card-header bg-primary text-white">
-            Data Pengaduan Mahasiswa
+    <div class="page-head">
+        <div>
+            <h1>Dashboard pengaduan</h1>
+            <p>Tinjau laporan mahasiswa, ubah statusnya, dan beri alasan bila laporan ditolak.</p>
         </div>
-
-        <div class="card-body">
-
-            <div class="table-responsive">
-
-                <table class="table table-bordered table-striped">
-
-                    <thead class="table-dark">
-                    <tr>
-                        <th>ID</th>
-                        <th>Mahasiswa</th>
-                        <th>Nama Pengaduan</th>
-                        <th>Kategori</th>
-                        <th>Status</th>
-                        <th>File</th>
-                        <th>Aksi</th>
-                    </tr>
-                    </thead>
-
-                    <tbody>
-
-                    <?php while($row = mysqli_fetch_assoc($data)){ ?>
-
-                    <tr>
-
-                        <td><?= $row['id_pengaduan']; ?></td>
-
-                        <td><?= $row['nama_lengkap']; ?></td>
-
-                        <td>
-                            <strong><?= $row['nama_pengaduan']; ?></strong>
-                            <br>
-                            <?= $row['penjelasan']; ?>
-                        </td>
-
-                        <td><?= $row['kategori']; ?></td>
-
-                        <td>
-
-                            <?php
-
-                            if($row['status'] == "Menunggu"){
-                                echo '<span class="badge bg-warning">Menunggu</span>';
-                            }
-                            elseif($row['status'] == "Diproses"){
-                                echo '<span class="badge bg-info">Diproses</span>';
-                            }
-                            elseif($row['status'] == "Selesai"){
-                                echo '<span class="badge bg-success">Selesai</span>';
-                            }
-                            elseif($row['status'] == "Ditolak"){
-                                echo '<span class="badge bg-danger">Ditolak</span>';
-                            }
-
-                            ?>
-
-                        </td>
-
-                        <td>
-
-                            <?php if(!empty($row['upload_file'])){ ?>
-
-                                <a
-                                    href="uploads/<?= $row['upload_file']; ?>"
-                                    target="_blank"
-                                    class="btn btn-info btn-sm">
-                                    Lihat File
-                                </a>
-
-                            <?php } else { ?>
-
-                                <span class="text-muted">
-                                    Tidak Ada
-                                </span>
-
-                            <?php } ?>
-
-                        </td>
-
-                        <td>
-
-                            <button
-                                class="btn btn-warning btn-sm"
-                                data-bs-toggle="modal"
-                                data-bs-target="#edit<?= $row['id_pengaduan']; ?>">
-                                Edit
-                            </button>
-
-                            <a
-                                href="index.php?hapus=<?= $row['id_pengaduan']; ?>"
-                                class="btn btn-danger btn-sm"
-                                onclick="return confirm('Yakin hapus data?')">
-                                Hapus
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-                    <!-- MODAL EDIT -->
-                    <div
-                        class="modal fade"
-                        id="edit<?= $row['id_pengaduan']; ?>"
-                        tabindex="-1">
-
-                        <div class="modal-dialog">
-
-                            <div class="modal-content">
-
-                                <form method="POST">
-
-                                    <div class="modal-header">
-
-                                        <h5 class="modal-title">
-                                            Edit Pengaduan
-                                        </h5>
-
-                                        <button
-                                            type="button"
-                                            class="btn-close"
-                                            data-bs-dismiss="modal">
-                                        </button>
-
-                                    </div>
-
-                                    <div class="modal-body">
-
-                                        <input
-                                            type="hidden"
-                                            name="id_pengaduan"
-                                            value="<?= $row['id_pengaduan']; ?>">
-
-                                        <div class="mb-3">
-
-                                            <label>Nama Pengaduan</label>
-
-                                            <input
-                                                type="text"
-                                                name="nama_pengaduan"
-                                                class="form-control"
-                                                value="<?= $row['nama_pengaduan']; ?>">
-
-                                        </div>
-
-                                        <div class="mb-3">
-
-                                            <label>Penjelasan</label>
-
-                                            <textarea
-                                                name="penjelasan"
-                                                class="form-control"><?= $row['penjelasan']; ?></textarea>
-
-                                        </div>
-
-                                        <div class="mb-3">
-
-                                            <label>Kategori</label>
-
-                                            <input
-                                                type="text"
-                                                name="kategori"
-                                                class="form-control"
-                                                value="<?= $row['kategori']; ?>">
-
-                                        </div>
-
-                                        <div class="mb-3">
-
-                                            <label>Status</label>
-
-                                            <select
-                                                name="status"
-                                                class="form-select">
-
-                                                <option value="Menunggu" <?= ($row['status']=="Menunggu") ? 'selected' : ''; ?>>
-                                                    Menunggu
-                                                </option>
-
-                                                <option value="Diproses" <?= ($row['status']=="Diproses") ? 'selected' : ''; ?>>
-                                                    Diproses
-                                                </option>
-
-                                                <option value="Selesai" <?= ($row['status']=="Selesai") ? 'selected' : ''; ?>>
-                                                    Selesai
-                                                </option>
-
-                                                <option value="Ditolak" <?= ($row['status']=="Ditolak") ? 'selected' : ''; ?>>
-                                                    Ditolak
-                                                </option>
-
-                                            </select>
-
-                                        </div>
-
-                                    </div>
-
-                                    <div class="modal-footer">
-
-                                        <button
-                                            type="button"
-                                            class="btn btn-secondary"
-                                            data-bs-dismiss="modal">
-                                            Batal
-                                        </button>
-
-                                        <button
-                                            type="submit"
-                                            name="update"
-                                            class="btn btn-success">
-                                            Update
-                                        </button>
-
-                                    </div>
-
-                                </form>
-
-                            </div>
-
+        <div class="actions">
+            <a href="export.php" class="btn">Ekspor CSV</a>
+            <a href="kelola-acara.php" class="btn btn-primary">Kelola acara</a>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat" style="--c:var(--blue-soft)"><span>Total laporan</span><strong><?= $total ?></strong></div>
+        <div class="stat" style="--c:var(--warn)"><span>Menunggu</span><strong><?= $ringkas['Menunggu'] ?></strong></div>
+        <div class="stat" style="--c:var(--info)"><span>Diproses</span><strong><?= $ringkas['Diproses'] ?></strong></div>
+        <div class="stat" style="--c:var(--ok)"><span>Selesai</span><strong><?= $ringkas['Selesai'] ?></strong></div>
+        <div class="stat" style="--c:var(--bad)"><span>Ditolak</span><strong><?= $ringkas['Ditolak'] ?></strong></div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head"><h2>Data pengaduan mahasiswa</h2></div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th><th>Mahasiswa</th><th>Pengaduan</th><th>Kelas</th>
+                    <th>Kategori</th><th>Status</th><th>File</th><th>Aksi</th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php if(mysqli_num_rows($data) == 0){ ?>
+                    <tr><td colspan="8" class="empty">Belum ada pengaduan masuk.</td></tr>
+                <?php } ?>
+
+                <?php
+                $modal = '';
+                while($row = mysqli_fetch_assoc($data)){
+                    ob_start(); ?>
+                <tr>
+                    <td class="id">#<?= (int)$row['id_pengaduan']; ?></td>
+                    <td><?= h($row['nama_lengkap']); ?></td>
+                    <td>
+                        <span class="judul"><?= h($row['nama_pengaduan']); ?></span>
+                        <span class="desc"><?= h($row['penjelasan']); ?></span>
+                    </td>
+                    <td><?= !empty($row['nama_kelas']) ? h($row['nama_kelas']) : '<span class="muted">-</span>'; ?></td>
+                    <td><span class="tag"><?= h($row['kategori']); ?></span></td>
+                    <td>
+                        <?= badge_status($row['status']); ?>
+                        <?php if($row['status'] == "Ditolak" && !empty($row['alasan_penolakan'])){ ?>
+                            <div class="reason"><b>Alasan</b><?= nl2br(h($row['alasan_penolakan'])); ?></div>
+                        <?php } ?>
+                    </td>
+                    <td>
+                        <?php if(!empty($row['upload_file'])){ ?>
+                            <a href="uploads/<?= rawurlencode($row['upload_file']); ?>" target="_blank" class="btn btn-sm">Lihat file</a>
+                        <?php } else { ?>
+                            <span class="muted">Tidak ada</span>
+                        <?php } ?>
+                    </td>
+                    <td>
+                        <div class="row-actions">
+                            <button type="button" class="btn btn-sm" data-open="edit<?= (int)$row['id_pengaduan']; ?>">Edit</button>
+                            <a href="index.php?hapus=<?= (int)$row['id_pengaduan']; ?>" class="btn btn-sm btn-danger"
+                               onclick="return confirm('Yakin hapus data?')">Hapus</a>
                         </div>
+                    </td>
+                </tr>
+                <?php
+                    echo ob_get_clean();
+                    ob_start(); ?>
+                <dialog id="edit<?= (int)$row['id_pengaduan']; ?>">
+                    <form method="POST">
+                        <div class="panel-head">
+                            <h2>Edit pengaduan #<?= (int)$row['id_pengaduan']; ?></h2>
+                            <button type="button" class="x" data-close aria-label="Tutup">&times;</button>
+                        </div>
+                        <div class="panel-body">
+                            <input type="hidden" name="id_pengaduan" value="<?= (int)$row['id_pengaduan']; ?>">
 
-                    </div>
-
-                    <?php } ?>
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
+                            <div class="field">
+                                <label>Nama pengaduan</label>
+                                <input type="text" name="nama_pengaduan" class="input" value="<?= h($row['nama_pengaduan']); ?>">
+                            </div>
+                            <div class="field">
+                                <label>Penjelasan</label>
+                                <textarea name="penjelasan" class="input"><?= h($row['penjelasan']); ?></textarea>
+                            </div>
+                            <div class="grid2">
+                                <div class="field">
+                                    <label>Kelas</label>
+                                    <select name="id_kelas" class="input">
+                                        <option value="">Pilih kelas</option>
+                                        <?php foreach($kelas_rows as $k){ ?>
+                                            <option value="<?= (int)$k['id_kelas']; ?>" <?= ($row['id_kelas'] == $k['id_kelas']) ? 'selected' : ''; ?>>
+                                                <?= h($k['nama_kelas']); ?>
+                                            </option>
+                                        <?php } ?>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Kategori</label>
+                                    <input type="text" name="kategori" class="input" value="<?= h($row['kategori']); ?>">
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Status</label>
+                                <select name="status" class="input" onchange="toggleAlasan(<?= (int)$row['id_pengaduan']; ?>, this.value)">
+                                    <?php foreach(['Menunggu','Diproses','Selesai','Ditolak'] as $st){ ?>
+                                        <option value="<?= $st ?>" <?= ($row['status']==$st) ? 'selected' : ''; ?>><?= $st ?></option>
+                                    <?php } ?>
+                                </select>
+                            </div>
+                            <div class="field" id="alasanWrap<?= (int)$row['id_pengaduan']; ?>" style="<?= ($row['status']=='Ditolak') ? '' : 'display:none;'; ?>">
+                                <label for="alasan<?= (int)$row['id_pengaduan']; ?>">Alasan penolakan <span class="req">*</span></label>
+                                <textarea name="alasan_penolakan" id="alasan<?= (int)$row['id_pengaduan']; ?>" class="input" rows="3"
+                                          placeholder="Jelaskan alasan laporan ini ditolak"
+                                          <?= ($row['status']=='Ditolak') ? 'required' : ''; ?>><?= h($row['alasan_penolakan'] ?? ''); ?></textarea>
+                            </div>
+                        </div>
+                        <div class="dlg-foot">
+                            <button type="button" class="btn" data-close>Batal</button>
+                            <button type="submit" name="update" class="btn btn-primary">Simpan perubahan</button>
+                        </div>
+                    </form>
+                </dialog>
+                <?php
+                    $modal .= ob_get_clean();
+                } ?>
+                </tbody>
+            </table>
         </div>
-
     </div>
 
-</div>
+    <?= $modal; ?>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</main>
 
-<?php include "chatbot-widget.php"; ?>
-
+<script src="assets/kampus.js"></script>
+<script>
+// Tampilkan kolom alasan hanya saat status = Ditolak
+function toggleAlasan(id, status){
+    var wrap = document.getElementById('alasanWrap' + id);
+    var input = document.getElementById('alasan' + id);
+    if(status === 'Ditolak'){ wrap.style.display = ''; input.required = true; }
+    else { wrap.style.display = 'none'; input.required = false; }
+}
+</script>
 </body>
 </html>

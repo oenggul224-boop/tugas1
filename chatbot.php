@@ -56,6 +56,18 @@ if (!isset($_SESSION['id_user'])) {
         balas('Batas pertanyaan tercapai. Silakan login atau coba lagi nanti.', 429);
     }
 
+    if (preg_match('/\bkelas\b/u', str_replace('ruang kelas', '', $p))) {
+        $kl = mysqli_fetch_all(mysqli_query($conn, "SELECT nama_kelas FROM kelas ORDER BY nama_kelas ASC"), MYSQLI_ASSOC);
+        if (!$kl) {
+            balas('Belum ada data kelas.');
+        }
+        $t = "Pilihan kelas pada form pengaduan:\n";
+        foreach ($kl as $k) {
+            $t .= "- {$k['nama_kelas']}\n";
+        }
+        balas(trim($t));
+    }
+
     if (preg_match('/jumlah|total|berapa/u', $p)) {
         $r = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS n FROM pengaduan"));
         balas("Total pengaduan yang tercatat di sistem: " . $r['n']);
@@ -74,8 +86,9 @@ if (!isset($_SESSION['id_user'])) {
         balas("Cara membuat pengaduan:\n"
             . "1. Login sebagai mahasiswa.\n"
             . "2. Di halaman Pengajuan Laporan, klik + Buat Pengaduan.\n"
-            . "3. Isi nama pengaduan, kategori, penjelasan, dan (opsional) unggah bukti.\n"
-            . "4. Klik Simpan Pengaduan. Status awal: Menunggu.");
+            . "3. Isi nama pengaduan, pilih kelas dan kategori, tulis penjelasan, dan (opsional) unggah bukti.\n"
+            . "4. Klik Simpan Pengaduan. Status awal: Menunggu.\n"
+            . "5. Jika laporan ditolak, alasan penolakan tampil di halaman Pengajuan Laporan.");
     }
 
     if (preg_match('/login|masuk|akun|password|daftar|lupa/u', $p)) {
@@ -89,6 +102,7 @@ if (!isset($_SESSION['id_user'])) {
         . "- rekap status\n"
         . "- cara membuat pengaduan\n"
         . "- cara login\n"
+        . "- daftar kelas\n"
         . "- acara yang akan datang\n\n"
         . "Login dulu untuk melihat detail dan status pengaduanmu.");
 }
@@ -117,8 +131,14 @@ function data($conn, $admin, $uid, $sql, $tipe = '', $par = []) {
 function baris($r, $admin) {
     $s = "#{$r['id_pengaduan']} - {$r['nama_pengaduan']} ({$r['kategori']}) - {$r['status']}, "
        . substr($r['tanggal_pengaduan'], 0, 10);
+    if (!empty($r['nama_kelas'])) {
+        $s .= " - kelas " . $r['nama_kelas'];
+    }
     if ($admin && isset($r['nama_lengkap'])) {
         $s .= " - oleh " . $r['nama_lengkap'];
+    }
+    if (($r['status'] ?? '') === 'Ditolak') {
+        $s .= "\n  Alasan ditolak: " . (!empty($r['alasan_penolakan']) ? $r['alasan_penolakan'] : 'tidak ada keterangan');
     }
     return $s;
 }
@@ -129,13 +149,19 @@ function daftar($rows, $admin) {
     }, $rows));
 }
 
-$SEL = "SELECT p.id_pengaduan, p.nama_pengaduan, p.kategori, p.status, p.tanggal_pengaduan, u.nama_lengkap
-        FROM pengaduan p JOIN users u ON p.id_user = u.id_user";
+$SEL = "SELECT p.id_pengaduan, p.nama_pengaduan, p.kategori, p.status, p.tanggal_pengaduan,
+               p.alasan_penolakan, u.nama_lengkap, k.nama_kelas
+        FROM pengaduan p
+        JOIN users u ON p.id_user = u.id_user
+        LEFT JOIN kelas k ON p.id_kelas = k.id_kelas";
 
 // 1. Detail satu pengaduan: "detail pengaduan nomor 5"
 if (preg_match('/(?:\bnomor|\bno\.?|\bid|#)\s*(\d+)/u', $p, $m)) {
     $r = data($conn, $admin, $uid,
-        "SELECT p.*, u.nama_lengkap FROM pengaduan p JOIN users u ON p.id_user = u.id_user
+        "SELECT p.*, u.nama_lengkap, k.nama_kelas
+         FROM pengaduan p
+         JOIN users u ON p.id_user = u.id_user
+         LEFT JOIN kelas k ON p.id_kelas = k.id_kelas
          WHERE {F} AND p.id_pengaduan = ?", 'i', [(int)$m[1]]);
     if (!$r) {
         balas("Pengaduan #{$m[1]} tidak ditemukan.");
@@ -143,14 +169,36 @@ if (preg_match('/(?:\bnomor|\bno\.?|\bid|#)\s*(\d+)/u', $p, $m)) {
     $r = $r[0];
     $teks = "Pengaduan #{$r['id_pengaduan']}\n"
           . "Judul: {$r['nama_pengaduan']}\n"
+          . "Kelas: " . (!empty($r['nama_kelas']) ? $r['nama_kelas'] : '-') . "\n"
           . "Kategori: {$r['kategori']}\n"
           . "Status: {$r['status']}\n"
           . "Tanggal: {$r['tanggal_pengaduan']}\n"
           . "Penjelasan: {$r['penjelasan']}";
+    if ($r['status'] === 'Ditolak') {
+        $teks .= "\nAlasan penolakan: " . (!empty($r['alasan_penolakan']) ? $r['alasan_penolakan'] : 'tidak ada keterangan dari admin');
+    }
     if ($admin) {
         $teks .= "\nPelapor: {$r['nama_lengkap']}";
     }
     balas($teks);
+}
+
+// 1b. Pengaduan per kelas: "pengaduan kelas TI-1A", "ti 2b"
+$daftarKelas = mysqli_fetch_all(
+    mysqli_query($conn, "SELECT id_kelas, nama_kelas FROM kelas ORDER BY nama_kelas ASC"), MYSQLI_ASSOC);
+$norm = function ($x) {
+    return preg_replace('/[^a-z0-9]/u', '', mb_strtolower($x));
+};
+$pn = $norm($p);
+foreach ($daftarKelas as $k) {
+    $nk = $norm($k['nama_kelas']);
+    if ($nk !== '' && strpos($pn, $nk) !== false) {
+        $rows = data($conn, $admin, $uid,
+            "$SEL WHERE {F} AND p.id_kelas = ? ORDER BY p.id_pengaduan DESC LIMIT 10", 'i', [(int)$k['id_kelas']]);
+        balas($rows
+            ? "Pengaduan kelas {$k['nama_kelas']}:\n" . daftar($rows, $admin)
+            : "Belum ada pengaduan dari kelas {$k['nama_kelas']}.");
+    }
 }
 
 // 2. Pencarian kata kunci: "cari wifi", "pengaduan tentang proyektor"
@@ -162,40 +210,113 @@ if (preg_match('/(?:cari|tentang|soal|terkait)\s+(.+)$/u', $p, $m)) {
     balas($rows ? "Hasil pencarian:\n" . daftar($rows, $admin) : "Tidak ada pengaduan yang cocok.");
 }
 
-// 3. Status: "yang masih menunggu", "pengaduan selesai", "rekap status"
-$stat = data($conn, $admin, $uid,
-    "SELECT p.status, COUNT(*) AS n FROM pengaduan p WHERE {F} GROUP BY p.status");
-foreach ($stat as $s) {
-    if ($s['status'] !== '' && preg_match('/\b' . preg_quote(mb_strtolower($s['status']), '/') . '\b/u', $p)) {
-        $rows = data($conn, $admin, $uid,
-            "$SEL WHERE {F} AND p.status = ? ORDER BY p.id_pengaduan DESC LIMIT 10", 's', [$s['status']]);
-        balas("Pengaduan berstatus {$s['status']} ({$s['n']}):\n" . daftar($rows, $admin));
-    }
+// 2b. Alasan penolakan: "kenapa ditolak", "alasan penolakan", "pengaduan ditolak"
+if (preg_match('/alasan|penolakan|ditolak|tolak/u', $p)) {
+    $rows = data($conn, $admin, $uid,
+        "$SEL WHERE {F} AND p.status = 'Ditolak' ORDER BY p.id_pengaduan DESC LIMIT 10");
+    balas($rows
+        ? "Pengaduan yang ditolak beserta alasannya:\n" . daftar($rows, $admin)
+        : "Tidak ada pengaduan yang ditolak.");
 }
-if (preg_match('/status|rekap|ringkasan/u', $p)) {
-    if (!$stat) {
+
+// 2c. Kelas: "daftar kelas", "rekap per kelas", "kelas terbanyak"
+//     ("ruang kelas" adalah kategori, bukan kelas, jadi diabaikan di sini)
+if (preg_match('/\bkelas\b/u', str_replace('ruang kelas', '', $p))) {
+    if (preg_match('/daftar|pilihan|apa saja|tersedia/u', $p)) {
+        if (!$daftarKelas) {
+            balas('Belum ada data kelas.');
+        }
+        $t = "Pilihan kelas pada form pengaduan:\n";
+        foreach ($daftarKelas as $k) {
+            $t .= "- {$k['nama_kelas']}\n";
+        }
+        balas(trim($t));
+    }
+    $kls = data($conn, $admin, $uid,
+        "SELECT k.nama_kelas, COUNT(*) AS n
+         FROM pengaduan p LEFT JOIN kelas k ON p.id_kelas = k.id_kelas
+         WHERE {F} GROUP BY k.nama_kelas ORDER BY n DESC");
+    if (!$kls) {
         balas('Belum ada pengaduan.');
     }
-    $t = "Rekap status:\n";
-    foreach ($stat as $s) {
-        $t .= "- {$s['status']}: {$s['n']}\n";
+    $nm = function ($r) {
+        return $r['nama_kelas'] !== null ? $r['nama_kelas'] : 'Tanpa kelas';
+    };
+    if (preg_match('/terbanyak|paling banyak|tertinggi|sering/u', $p)) {
+        balas("Kelas dengan pengaduan terbanyak: " . $nm($kls[0]) . " ({$kls[0]['n']} pengaduan).");
+    }
+    $t = "Jumlah pengaduan per kelas:\n";
+    foreach ($kls as $r) {
+        $t .= "- " . $nm($r) . ": {$r['n']}\n";
     }
     balas(trim($t));
 }
 
-// 4. Kategori: "kategori terbanyak", "pengaduan wifi"
+// 3. Status: "yang masih menunggu", "pengaduan selesai", "rekap status"
+$stat = data($conn, $admin, $uid,
+    "SELECT p.status, COUNT(*) AS n FROM pengaduan p WHERE {F} GROUP BY p.status");
+$statMap = [];
+foreach ($stat as $x) {
+    $statMap[$x['status']] = (int)$x['n'];
+}
+$semuaStatus = ['Menunggu', 'Diproses', 'Selesai', 'Ditolak'];
+foreach ($semuaStatus as $nama) {
+    if (preg_match('/\b' . preg_quote(mb_strtolower($nama), '/') . '\b/u', $p)) {
+        $n = $statMap[$nama] ?? 0;
+        if ($n === 0) {
+            balas("Tidak ada pengaduan berstatus $nama.");
+        }
+        $rows = data($conn, $admin, $uid,
+            "$SEL WHERE {F} AND p.status = ? ORDER BY p.id_pengaduan DESC LIMIT 10", 's', [$nama]);
+        balas("Pengaduan berstatus $nama ($n):\n" . daftar($rows, $admin));
+    }
+}
+if (preg_match('/status|rekap|ringkasan/u', $p)) {
+    if (!$statMap) {
+        balas('Belum ada pengaduan.');
+    }
+    $t = "Rekap status:\n";
+    foreach ($semuaStatus as $nama) {
+        $t .= "- $nama: " . ($statMap[$nama] ?? 0) . "\n";
+    }
+    balas(trim($t));
+}
+
+// 4. Kategori: "kategori terbanyak", "pengaduan wifi", "pengaduan toilet"
 $kat = data($conn, $admin, $uid,
     "SELECT p.kategori, COUNT(*) AS n FROM pengaduan p WHERE {F} GROUP BY p.kategori ORDER BY n DESC");
-foreach ($kat as $k) {
-    if ($k['kategori'] !== '' && preg_match('/\b' . preg_quote(mb_strtolower($k['kategori']), '/') . '\b/u', $p)) {
+$katMap = [];
+foreach ($kat as $x) {
+    $katMap[$x['kategori']] = (int)$x['n'];
+}
+$polaKategori = [
+    'Ruang Kelas'    => 'ruang kelas',
+    'Laboratorium'   => 'laboratorium|lab',
+    'WiFi'           => 'wifi|wi-fi',
+    'Toilet'         => 'toilet',
+    'Listrik'        => 'listrik',
+    'AC'             => 'ac',
+    'Kursi dan Meja' => 'kursi|meja',
+    'Parkiran'       => 'parkiran|parkir',
+    'Lainnya'        => 'lainnya',
+];
+foreach ($polaKategori as $nama => $pola) {
+    if (preg_match('/\b(?:' . $pola . ')\b/u', $p)) {
+        $n = $katMap[$nama] ?? 0;
+        if ($n === 0) {
+            balas("Belum ada pengaduan kategori $nama.");
+        }
         $rows = data($conn, $admin, $uid,
-            "$SEL WHERE {F} AND p.kategori = ? ORDER BY p.id_pengaduan DESC LIMIT 10", 's', [$k['kategori']]);
-        balas("Pengaduan kategori {$k['kategori']} ({$k['n']}):\n" . daftar($rows, $admin));
+            "$SEL WHERE {F} AND p.kategori = ? ORDER BY p.id_pengaduan DESC LIMIT 10", 's', [$nama]);
+        balas("Pengaduan kategori $nama ($n):\n" . daftar($rows, $admin));
     }
 }
 if (strpos($p, 'kategori') !== false) {
     if (!$kat) {
         balas('Belum ada pengaduan.');
+    }
+    if (preg_match('/terbanyak|paling banyak|tertinggi|sering/u', $p)) {
+        balas("Kategori terbanyak: {$kat[0]['kategori']} ({$kat[0]['n']} pengaduan).");
     }
     $t = "Jumlah per kategori:\n";
     foreach ($kat as $k) {
@@ -221,8 +342,9 @@ if (preg_match('/cara|bagaimana|gimana|ajukan|membuat|buat/u', $p)) {
     balas("Cara membuat pengaduan:\n"
         . "1. Login sebagai mahasiswa.\n"
         . "2. Di halaman Pengajuan Laporan, klik + Buat Pengaduan.\n"
-        . "3. Isi nama pengaduan, kategori, penjelasan, dan (opsional) unggah bukti.\n"
-        . "4. Klik Simpan Pengaduan. Status awal: Menunggu.");
+        . "3. Isi nama pengaduan, pilih kelas dan kategori, tulis penjelasan, dan (opsional) unggah bukti.\n"
+        . "4. Klik Simpan Pengaduan. Status awal: Menunggu.\n"
+        . "5. Jika laporan ditolak, alasan penolakan tampil di halaman Pengajuan Laporan.");
 }
 
 // Bawaan: sapaan / menu bantuan
@@ -235,6 +357,10 @@ $menu = "Kamu bisa tanya, misalnya:\n"
       . "- cari proyektor\n"
       . "- pengaduan terbaru\n"
       . "- detail pengaduan nomor 3\n"
+      . "- pengaduan yang ditolak (alasan penolakan)\n"
+      . "- daftar kelas\n"
+      . "- pengaduan kelas TI-1A\n"
+      . "- rekap per kelas\n"
       . "- cara membuat pengaduan\n"
       . "- acara yang akan datang";
 $sapa = preg_match('/\b(halo|hai|hi|bantuan|help|menu)\b/u', $p);
